@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<!-- Shorts-Vorlage "short-captions": eingebrannte Untertitel, eine Karte mit 1 bis 4 Woertern, das gerade
+     gesprochene Wort in Akzentfarbe. Laeuft ueber das ganze Video. Karten kommen aus captions.mjs
+     ({ start, end, text, words:[{text,start,end}] }, Zeiten in Sekunden ab Videobeginn). Band: y +- 105 px. -->
+</head>
+<body>
+<template>
+<style>
+  #root { position: absolute; inset: 0; pointer-events: none; }
+  #__ID__-band { position: absolute; left: 150px; width: 780px; height: 210px; }
+  #__ID__-band .cc-row { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #__ID__-band .cc-pill { display: inline-block; box-sizing: border-box; text-align: center; max-width: 780px;
+    font-family: var(--font-display); font-weight: 800; line-height: 1.1; color: var(--color-text);
+    background: color-mix(in srgb, var(--color-bg) 80%, transparent); border-radius: var(--radius-md, 24px);
+    padding: 14px 30px; box-shadow: 0 8px 22px rgba(0,0,0,.32); opacity: 0; visibility: hidden; }
+  #__ID__-band .cc-line { display: block; white-space: nowrap; }
+  #__ID__-band .cc-w { display: inline-block; }
+  #__ID__-band .cc-w[data-on="1"] { color: var(--color-accent); }
+</style>
+
+<div id="root" data-composition-id="__ID__" data-width="1080" data-height="1920">
+  <div id="__ID__-band"></div>
+</div>
+
+<script>
+(function () {
+  const P = /*PARAMS*/{"cards": [{"start": 0.1, "end": 1.0, "text": "So baust du", "words": [{"text": "So", "start": 0.1, "end": 0.3}, {"text": "baust", "start": 0.3, "end": 0.6}, {"text": "du", "start": 0.6, "end": 0.8}]}, {"start": 1.0, "end": 2.4, "text": "deine erste Shorts-Maschine", "words": [{"text": "deine", "start": 1.0, "end": 1.3}, {"text": "erste", "start": 1.3, "end": 1.6}, {"text": "Shorts-Maschine", "start": 1.6, "end": 2.3}]}], "y": 1395, "dur": 3.0}/*END*/;
+  const band = document.getElementById("__ID__-band");
+  // Plattform-Oberflaeche freihalten: Band bleibt zwischen y 200 und 1520.
+  const y = Math.max(305, Math.min(1415, +P.y || 1395));
+  band.style.top = (y - 105) + "px";
+  const dur = +P.dur || 3;
+  const MAXW = 780 - 60;
+  // Deterministische Groesse ueber die Zeichenzahl (mittlere Zeichenbreite etwa 0,56 em bei fetter Schrift).
+  function fit(text) {
+    const words = text.split(/\s+/).filter(Boolean);
+    const one = Math.floor(MAXW / (0.56 * text.length));
+    if (one >= 60 || words.length < 2) return { lines: [words], fs: Math.max(40, Math.min(76, one)) };
+    let best = null;
+    for (let k = 1; k < words.length; k++) {
+      const a = words.slice(0, k), b = words.slice(k);
+      const w = Math.max(a.join(" ").length, b.join(" ").length);
+      if (!best || w < best.w) best = { lines: [a, b], w };
+    }
+    return { lines: best.lines, fs: Math.max(40, Math.min(66, Math.floor(MAXW / (0.56 * best.w)))) };
+  }
+  const cards = (Array.isArray(P.cards) ? P.cards : []).filter((c) => c && c.text).sort((a, b) => a.start - b.start);
+  cards.forEach((c, i) => { const nx = cards[i + 1]; c.end = Math.min(+c.end, dur, nx ? +nx.start : Infinity); });
+
+  const tl = gsap.timeline({ paused: true });
+  cards.forEach((c, i) => {
+    const len = c.end - c.start;
+    if (!(len > 0.04)) return;
+    const f = fit(String(c.text));
+    const row = document.createElement("div"); row.className = "cc-row"; row.id = "__ID__-r" + i;
+    const pill = document.createElement("div"); pill.className = "cc-pill"; pill.id = "__ID__-p" + i; pill.style.fontSize = f.fs + "px";
+    const timed = Array.isArray(c.words) && c.words.length ? c.words : null;
+    let wi = 0;
+    const spans = [];
+    f.lines.forEach((ln) => {
+      const l = document.createElement("span"); l.className = "cc-line";
+      ln.forEach((w, j) => {
+        const s = document.createElement("span"); s.className = "cc-w"; s.textContent = w;
+        l.appendChild(s); if (j < ln.length - 1) l.appendChild(document.createTextNode(" "));
+        spans.push({ s, t: timed && timed[wi] ? +timed[wi].start : null }); wi++;
+      });
+      pill.appendChild(l);
+    });
+    row.appendChild(pill); band.appendChild(row);
+    const dIn = Math.min(0.1, len * 0.4), dOut = Math.min(0.08, len * 0.3);
+    tl.fromTo(pill, { autoAlpha: 0, scale: 0.92, y: 8 }, { autoAlpha: 1, scale: 1, y: 0, duration: dIn, ease: "power3.out", immediateRender: true }, c.start);
+    // Aktives Wort ueber ein Attribut (seek-sicher: GSAP stellt beim Zurueckspulen den alten Wert wieder her).
+    spans.forEach(({ s }) => s.setAttribute("data-on", "0"));
+    spans.forEach(({ s, t }) => { if (t != null && t >= c.start && t < c.end) tl.set(s, { attr: { "data-on": "1" } }, t); });
+    spans.forEach(({ s, t }, k) => { const nt = spans[k + 1]?.t; if (t != null && nt != null && nt < c.end) tl.set(s, { attr: { "data-on": "0" } }, nt); });
+    tl.fromTo(pill, { autoAlpha: 1 }, { autoAlpha: 0, duration: dOut, ease: "power1.in", immediateRender: false }, c.end - dOut);
+  });
+
+  window.__timelines = window.__timelines || {};
+  window.__timelines["__ID__"] = tl;
+})();
+</script>
+</template>
+</body>
+</html>

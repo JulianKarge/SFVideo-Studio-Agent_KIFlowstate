@@ -1,0 +1,35 @@
+{
+  "id": "news",
+  "title": "Nachrichten in deinem Thema",
+  "_hinweis": "Eine Meldung pro Short, in eigenen Worten. Rechtlich wichtig: Nachrichten paraphrasieren, nie Artikeltexte vorlesen oder fremde Agenturbilder, Screenshots von Artikeln und fremde Videos verwenden. Bilder kommen aus deinem eigenen Material, aus Pexels (kommerziell nutzbar) oder sind reine Typografie.",
+  "examples": ["Neues Werkzeug erschienen: was es kann, fuer wen", "Drei Meldungen der Woche in 45 Sekunden"],
+  "vocabulary": {
+    "category": ["talking", "screen", "broll", "typography", "unusable"],
+    "angle": ["frontal", "side", "45", "top"],
+    "distance": ["wide", "medium", "close"],
+    "moments": ["key_line", "number", "reveal", "reaction"]
+  },
+  "pacing": {
+    "shot_bounds_s": { "explainer": [1.5, 4.0], "mix": [1.5, 3.5] },
+    "length_default_s": { "explainer": 40, "mix": 35 },
+    "length_tolerance": 0.2,
+    "hook_max_s": 2.0,
+    "max_static_s": 3.5,
+    "outro_max_s": 2.0,
+    "slowmo_max": 0,
+    "speeds": [1, 2, 4]
+  },
+  "cutting": [
+    "Hook = die Meldung in einem Satz mit der wichtigsten Zahl.",
+    "Jede Zahl und jeder Name steht als Text im Bild (short-label oder short-points).",
+    "Quelle der Meldung nennen (im Bild klein oder in der Beschreibung), Datum der Meldung pruefen.",
+    "Keine fremden Logos gross ins Bild, keine Gesichter realer Personen aus fremdem Material."
+  ],
+  "overlays": ["short-hook", "short-label", "short-points", "short-outro"],
+  "questions": [
+    "Welche Meldung, welche Quelle, von wann?",
+    "Was bedeutet sie fuer dein Publikum (ein Satz)?",
+    "Stimme: ElevenLabs oder deine Aufnahme?"
+  ],
+  "post": { "hashtags_hint": ["news", "neuigkeiten"], "tone": "sachlich, schnell, eigene Einordnung" }
+}

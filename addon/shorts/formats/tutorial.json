@@ -1,0 +1,36 @@
+{
+  "id": "tutorial",
+  "title": "Erklaervideo und Tipp",
+  "_hinweis": "Allgemeines Erklaerformat: ein Tipp, ein Werkzeug, ein Ablauf. Person vor der Kamera, Bildschirm, Haende oder Gegenstand.",
+  "examples": ["Ein Tipp in 30 Sekunden", "Drei Fehler, die jeder macht", "Vorher-Nachher eines Ablaufs"],
+  "vocabulary": {
+    "category": ["talking", "screen", "hands", "object", "outdoor", "broll", "unusable"],
+    "angle": ["frontal", "side", "45", "top", "over-shoulder"],
+    "distance": ["wide", "medium", "close"],
+    "moments": ["key_line", "reveal", "result", "gesture", "reaction"]
+  },
+  "pacing": {
+    "shot_bounds_s": { "explainer": [1.5, 5.0], "mix": [1.5, 4.0], "music": [1.0, 3.0] },
+    "length_default_s": { "explainer": 40, "mix": 35, "music": 25 },
+    "length_tolerance": 0.2,
+    "hook_max_s": 2.5,
+    "max_static_s": 4.0,
+    "outro_max_s": 2.0,
+    "slowmo_max": 1,
+    "speeds": [1, 2, 4, 8]
+  },
+  "cutting": [
+    "Die erste Zeile sagt das Ergebnis oder das Problem, nicht die Begruessung.",
+    "Jede Aussage bekommt ein Bild: Gesicht fuer Meinung, Bildschirm oder Haende fuer das Wie.",
+    "Punch-ins von 1,0 auf 1,1 bis 1,2 an Satzanfaengen halten ein langes Gesicht lebendig.",
+    "Eine Grafik pro Gedanke. Punkte erscheinen erst, wenn sie gesagt werden.",
+    "Untertitel sind Pflicht, das Video muss stumm verstaendlich sein."
+  ],
+  "overlays": ["short-hook", "short-label", "short-points", "short-outro"],
+  "questions": [
+    "Was ist die eine Aussage, die hängen bleiben soll?",
+    "Stimme: deine Aufnahme im Clip, eine eigene Sprachdatei oder ElevenLabs?",
+    "Soll fremdes Videomaterial (Pexels) Luecken fuellen?"
+  ],
+  "post": { "hashtags_hint": ["tipps", "tutorial", "lernen"], "tone": "klar, hilfsbereit, ohne Uebertreibung" }
+}

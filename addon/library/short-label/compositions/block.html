@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<!-- Shorts-Vorlage "short-label": Karte mit Titel und Zusatz (Uebung, Thema, Name, Ort). Platz 640x200,
+     build.mjs setzt x/y so, dass Kopf und Rumpf der Person frei bleiben. -->
+</head>
+<body>
+<template>
+<style>
+  #root { position: absolute; inset: 0; pointer-events: none; }
+  #__ID__-card { position: absolute; max-width: 640px; display: flex; align-items: stretch; gap: 0;
+    filter: drop-shadow(0 10px 26px rgba(0,0,0,.35)); }
+  #__ID__-card .lb-bar { width: 16px; border-radius: var(--radius-sm, 12px) 0 0 var(--radius-sm, 12px); background: var(--color-accent); transform-origin: 50% 0; }
+  #__ID__-card .lb-body { background: var(--color-surface); border-radius: 0 var(--radius-md, 24px) var(--radius-md, 24px) 0;
+    padding: 22px 34px 24px 26px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+  #__ID__-card .lb-kicker { font-family: var(--font-body); font-size: 28px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-accent); }
+  #__ID__-card .lb-title { font-family: var(--font-display); font-weight: var(--type-weight-display, 800); font-size: 70px; line-height: 1.0; color: var(--color-text); white-space: nowrap; }
+  #__ID__-card .lb-sub { font-family: var(--font-body); font-size: 38px; font-weight: 500; color: var(--color-muted); white-space: nowrap; }
+</style>
+
+<div id="root" data-composition-id="__ID__" data-width="1080" data-height="1920">
+  <div id="__ID__-card">
+    <div class="lb-bar" id="__ID__-bar"></div>
+    <div class="lb-body" id="__ID__-body">
+      <div class="lb-kicker" id="__ID__-kicker"></div>
+      <div class="lb-title" id="__ID__-title"></div>
+      <div class="lb-sub" id="__ID__-sub"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const P = /*PARAMS*/{"kicker": "Übung 1", "title": "Dips", "sub": "enger Griff, Ellbogen nah", "x": 60, "y": 230, "dur": 3.0}/*END*/;
+  const $ = (s) => document.getElementById("__ID__-" + s);
+  const card = $("card");
+  card.style.left = (+P.x || 60) + "px";
+  card.style.top = (+P.y || 230) + "px";
+  for (const k of ["kicker", "title", "sub"]) { if (P[k]) $(k).textContent = P[k]; else $(k).style.display = "none"; }
+  // Lange Titel kleiner setzen statt umzubrechen (Schaetzung ueber die Zeichenzahl, deterministisch).
+  const t = String(P.title || "");
+  if (t.length > 12) $("title").style.fontSize = Math.max(44, Math.floor(70 * 12 / t.length)) + "px";
+  const s = String(P.sub || "");
+  if (s.length > 26) $("sub").style.fontSize = Math.max(26, Math.floor(38 * 26 / s.length)) + "px";
+  const dur = +P.dur || 3;
+
+  const tl = gsap.timeline({ paused: true });
+  tl.fromTo($("bar"), { scaleY: 0 }, { scaleY: 1, duration: 0.22, ease: "power3.out", immediateRender: true }, 0);
+  tl.fromTo($("body"), { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.4, ease: "power3.out", immediateRender: true }, 0.08);
+  tl.fromTo([$("kicker"), $("title"), $("sub")], { autoAlpha: 0, x: -24 }, { autoAlpha: 1, x: 0, duration: 0.32, stagger: 0.07, ease: "power3.out", immediateRender: true }, 0.18);
+  const out = Math.max(0.7, dur - 0.3);
+  tl.fromTo($("body"), { clipPath: "inset(0 0% 0 0)" }, { clipPath: "inset(0 100% 0 0)", duration: 0.26, ease: "power2.in", immediateRender: false }, out);
+  tl.fromTo($("bar"), { scaleY: 1 }, { scaleY: 0, duration: 0.2, ease: "power2.in", immediateRender: false }, out + 0.08);
+
+  window.__timelines = window.__timelines || {};
+  window.__timelines["__ID__"] = tl;
+})();
+</script>
+</template>
+</body>
+</html>

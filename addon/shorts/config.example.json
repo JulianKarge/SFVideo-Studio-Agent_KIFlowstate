@@ -1,0 +1,16 @@
+{
+  "_hinweis": "Vorlage. install.mjs legt daraus einmalig shorts/config.json an; danach nur noch shorts/config.json bearbeiten. Keine Schluessel hier, die stehen nur in .env.",
+  "language": "de",
+  "default_format": "tutorial",
+  "voice": {
+    "provider": "elevenlabs",
+    "voice_id": null,
+    "voice_name": null,
+    "model_id": "eleven_multilingual_v2",
+    "_hinweis": "provider: elevenlabs oder none. Nur diese Stimme wird benutzt. Eigene Stimme: in ElevenLabs klonen (dein Auftrag, dein Konto) und hier eintragen. Ohne Stimme gehen eigene Aufnahmen und reine Musik-Shorts trotzdem."
+  },
+  "loudness": { "target_lufs": -14, "true_peak": -1 },
+  "captions": { "max_words": 4, "max_chars": 20 },
+  "outro": { "enabled": true, "cta": "Folgen für mehr", "max_s": 2 },
+  "post": { "address": "du", "default_hashtags": [] }
+}

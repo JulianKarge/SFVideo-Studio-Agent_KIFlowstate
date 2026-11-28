@@ -1,0 +1,38 @@
+{
+  "id": "sport",
+  "title": "Sport und Training",
+  "_hinweis": "Ein Format bringt Vokabular, Tempo, erlaubte Grafiken und Planungsfragen mit. Der Kern (9:16, 30 fps, hoechstens 60 s, Lautheit, Pruefung) bleibt immer gleich. Werte hier anpassen statt im Code.",
+  "examples": ["Calisthenics-Compilation auf Musik", "Erklaerung einer Uebung mit Vor- und Nachteilen", "Satz-Struktur wie 10-10-10 mit Varianten"],
+  "vocabulary": {
+    "category": ["push", "pull", "core", "legs", "skill", "cardio", "warmup", "rest", "unusable"],
+    "angle": ["frontal", "side", "45", "back", "low"],
+    "distance": ["wide", "medium", "close"],
+    "moments": ["hero_rep", "hold", "transition", "jump", "fail", "reaction"]
+  },
+  "pacing": {
+    "shot_bounds_s": { "music": [1.0, 3.0], "explainer": [2.0, 5.0], "mix": [1.5, 4.0] },
+    "length_default_s": { "music": 30, "explainer": 45, "mix": 40 },
+    "length_tolerance": 0.2,
+    "hook_max_s": 2.0,
+    "max_static_s": 5.0,
+    "outro_max_s": 2.0,
+    "slowmo_max": 1,
+    "speeds": [0.5, 1, 4, 6, 8, 10, 12]
+  },
+  "cutting": [
+    "Der Hook ist der staerkste Moment (Hero-Wiederholung, Halteposition, Sprung) und steht ab Frame 0, kein Anlauf, kein Griff-Einnehmen.",
+    "Mindestens jeder zweite Schnitt wechselt Winkel oder Abstand.",
+    "Punch-in (Zoom rein) auf dem Kraftmoment einer Wiederholung, Zoom raus fuer Kontext.",
+    "Zeitraffer 4 bis 12 fach fuer Laufen, Gehen, Umbauen. Zeitlupe hoechstens einmal und nur bei Quellen ab 60 fps.",
+    "Spricht die Stimme von einer Variante, laeuft genau diese Variante im Bild.",
+    "Schnittlaengen unregelmaessig mischen (kurz, kurz, lang), nicht im gleichen Takt.",
+    "Originalton der Clips ist stumm, ausser der Auftrag sagt Atmo."
+  ],
+  "overlays": ["short-hook", "short-label", "short-counter", "short-points", "short-outro"],
+  "questions": [
+    "Welcher Modus: nur Musik, Erklaerung mit Stimme oder Mix?",
+    "Stimme: ElevenLabs, eigene Aufnahme oder keine?",
+    "Gibt es eine Satz-Struktur oder Wiederholungszahlen, die eingeblendet werden sollen (nur echte Zahlen)?"
+  ],
+  "post": { "hashtags_hint": ["calisthenics", "workout", "training"], "tone": "motivierend, konkret, kein Hype" }
+}

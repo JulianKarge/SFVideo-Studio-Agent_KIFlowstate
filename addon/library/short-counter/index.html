@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <title>Vorschau short-counter</title>
+    <!-- Vorschau-Host: zeigt block.html mit seinen Standardwerten ueber einem Demo-Hintergrund.
+         Rendern: node scripts/render.mjs short-counter --png 3.2 . Im Short setzt build.mjs eine Kopie von block.html ein. -->
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+      #main { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: var(--font-body);
+        background: radial-gradient(120% 70% at 50% 62%, var(--color-surface-2, #333) 0%, var(--color-bg, #111) 70%); }
+      #main > div[data-composition-src] { position: absolute; inset: 0; }
+      #person { position: absolute; left: 330px; top: 640px; width: 420px; height: 900px; border-radius: 210px 210px 40px 40px;
+        background: color-mix(in srgb, var(--color-muted, #888) 30%, transparent); }
+    </style>
+  </head>
+  <body>
+    <div id="main" data-composition-id="main" data-start="0" data-duration="4.0" data-width="1080" data-height="1920">
+      <div id="person" class="clip" data-start="0" data-duration="4.0" data-track-index="0"></div>
+      <div id="block-slot" data-composition-id="__ID__" data-composition-src="compositions/block.html" data-start="0" data-duration="4.0" data-track-index="1" data-width="1080" data-height="1920"></div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

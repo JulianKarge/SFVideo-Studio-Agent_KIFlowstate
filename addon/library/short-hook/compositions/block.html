@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<!-- Shorts-Vorlage "short-hook": grosse Hook-Zeile in den ersten Sekunden. Nur der <template>-Inhalt wird gerendert.
+     Farben und Schriften kommen aus den Marken-Tokens der Host-Komposition (var(--color-...), var(--font-...)). -->
+</head>
+<body>
+<template>
+<style>
+  #root { position: absolute; inset: 0; pointer-events: none; }
+  #__ID__-box { position: absolute; width: 960px; display: flex; flex-direction: column; gap: 18px; }
+  #__ID__-box .hk-line { font-family: var(--font-display); font-weight: var(--type-weight-display, 800); font-size: 104px;
+    line-height: 1.02; letter-spacing: -0.02em; color: var(--color-text); text-shadow: 0 6px 26px rgba(0,0,0,.45), 0 2px 6px rgba(0,0,0,.35);
+    display: flex; flex-wrap: wrap; gap: 0 0.24em; }
+  #__ID__-box .hk-word { display: inline-block; position: relative; will-change: transform, opacity; }
+  #__ID__-box .hk-word.em { color: var(--color-on-accent); }
+  /* Markierung als eigenes Element vor dem Text: die DOM-Reihenfolge legt sie dahinter, ohne negativen z-index. */
+  #__ID__-box .hk-hl { position: absolute; left: -0.12em; right: -0.12em; top: 0.06em; bottom: -0.02em;
+    background: var(--color-accent); border-radius: var(--radius-sm, 12px); transform-origin: 0 50%; }
+  #__ID__-box .hk-tx { position: relative; }
+  #__ID__-box .hk-sub { font-family: var(--font-body); font-size: 46px; font-weight: 600; color: var(--color-text);
+    background: color-mix(in srgb, var(--color-bg) 72%, transparent); padding: 10px 22px; border-radius: var(--radius-md, 24px);
+    align-self: flex-start; opacity: 0; }
+</style>
+
+<div id="root" data-composition-id="__ID__" data-width="1080" data-height="1920">
+  <div id="__ID__-box"></div>
+</div>
+
+<script>
+(function () {
+  const P = /*PARAMS*/{"text": "Drei Fehler bei Dips, die fast jeder macht", "emphasis": "Fehler", "sub": "", "x": 60, "y": 230, "dur": 2.6}/*END*/;
+  const box = document.getElementById("__ID__-box");
+  box.style.left = (+P.x || 60) + "px";
+  box.style.top = (+P.y || 230) + "px";
+  const dur = +P.dur || 2.6;
+  const words = String(P.text || "").split(/\s+/).filter(Boolean);
+  const em = String(P.emphasis || "").toLowerCase();
+  // Schriftgroesse aus der Textlaenge: hoechstens drei Zeilen in 960 px.
+  const chars = String(P.text || "").length;
+  const fs = chars <= 18 ? 120 : chars <= 30 ? 104 : chars <= 44 ? 88 : 74;
+  const line = document.createElement("div");
+  line.className = "hk-line";
+  line.style.fontSize = fs + "px";
+  const spans = words.map((w, i) => {
+    const s = document.createElement("span");
+    s.className = "hk-word" + (em && w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "").startsWith(em.replace(/[^\p{L}\p{N}]/gu, "")) ? " em" : "");
+    s.id = "__ID__-w" + i;
+    if (s.classList.contains("em")) { const hl = document.createElement("span"); hl.className = "hk-hl"; hl.id = "__ID__-hl" + i; s.appendChild(hl); }
+    const tx = document.createElement("span"); tx.className = "hk-tx"; tx.textContent = w; s.appendChild(tx);
+    line.appendChild(s);
+    return s;
+  });
+  box.appendChild(line);
+  let sub = null;
+  if (P.sub) { sub = document.createElement("div"); sub.className = "hk-sub"; sub.id = "__ID__-sub"; sub.textContent = P.sub; box.appendChild(sub); }
+
+  const tl = gsap.timeline({ paused: true });
+  // Woerter springen nacheinander herein (der Hook muss sofort stehen: alles innerhalb von 0,5 s).
+  const step = Math.min(0.07, 0.42 / Math.max(1, spans.length));
+  spans.forEach((s, i) => {
+    tl.fromTo(s, { autoAlpha: 0, y: 40, scale: 0.86 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.28, ease: "back.out(2.2)", immediateRender: true }, i * step);
+    const hl = s.querySelector(".hk-hl");
+    if (hl) tl.fromTo(hl, { scaleX: 0 }, { scaleX: 1, duration: 0.3, ease: "power3.out", immediateRender: true }, i * step + 0.12);
+  });
+  if (sub) tl.fromTo(sub, { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.3, ease: "power3.out", immediateRender: true }, 0.35);
+  // Leichtes Atmen in der Halte-Phase, dann sauberer Abgang.
+  tl.fromTo(line, { scale: 1 }, { scale: 1.03, duration: Math.max(0.2, dur - 0.9), ease: "sine.inOut", transformOrigin: "0% 50%", immediateRender: false }, 0.5);
+  tl.fromTo(box, { autoAlpha: 1 }, { autoAlpha: 0, y: -24, duration: 0.22, ease: "power2.in", immediateRender: false }, Math.max(0.6, dur - 0.24));
+
+  window.__timelines = window.__timelines || {};
+  window.__timelines["__ID__"] = tl;
+})();
+</script>
+</template>
+</body>
+</html>

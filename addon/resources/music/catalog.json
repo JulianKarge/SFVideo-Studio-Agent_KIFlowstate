@@ -1,0 +1,16 @@
+{
+  "_hinweis": "Jeder Track im Ordner resources/music/ braucht hier einen Eintrag mit Quelle und Lizenz, sonst nimmt ihn der Agent nicht. Nur Musik, die fuer kommerzielle, monetarisierte Videos frei ist (zum Beispiel Mixkit Free License, Pixabay Content License mit Zertifikat, CC0, selbst gemacht, oder eine Lizenz, die du bezahlt hast). Plattform-Musik aus TikTok oder Instagram gehoert nicht hierher.",
+  "tracks": [
+    {
+      "file": "beispiel-track.mp3",
+      "title": "Titel des Tracks",
+      "artist": "Name",
+      "source": "https://... (Seite, von der der Track stammt)",
+      "license": "Mixkit Free License",
+      "credit": null,
+      "mood": ["drive"],
+      "bpm": null,
+      "added": "JJJJ-MM-TT"
+    }
+  ]
+}

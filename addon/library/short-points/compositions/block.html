@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<!-- Shorts-Vorlage "short-points": zwei bis vier Punkte erscheinen nacheinander zur Sprache (Vorteile, Fehler,
+     Schritte). Platz 960x520. "at" = Sekunden ab Start der Grafik, an denen ein Punkt erscheint (aus den
+     Wort-Zeitmarken); ohne "at" gleichmaessig verteilt. kind: plus (Haken), minus (Kreuz), steps (Nummern). -->
+</head>
+<body>
+<template>
+<style>
+  #root { position: absolute; inset: 0; pointer-events: none; }
+  #__ID__-panel { position: absolute; width: 960px; box-sizing: border-box; padding: 30px 34px 34px; border-radius: var(--radius-lg, 40px);
+    background: color-mix(in srgb, var(--color-bg) 86%, transparent); border: 3px solid var(--color-line, rgba(255,255,255,.15));
+    display: flex; flex-direction: column; gap: 20px; box-shadow: 0 16px 40px rgba(0,0,0,.35); }
+  #__ID__-panel .pt-title { font-family: var(--font-display); font-weight: var(--type-weight-display, 800); font-size: 60px; line-height: 1.05; color: var(--color-text); }
+  #__ID__-panel .pt-item { display: flex; gap: 22px; align-items: center; }
+  #__ID__-panel .pt-icon { flex: 0 0 auto; width: 74px; height: 74px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-display); font-weight: 800; font-size: 44px; background: var(--color-accent); color: var(--color-on-accent); }
+  #__ID__-panel .pt-icon.minus { background: var(--color-accent-2, var(--color-accent)); }
+  #__ID__-panel .pt-text { font-family: var(--font-body); font-weight: 600; font-size: 46px; line-height: 1.15; color: var(--color-text); }
+</style>
+
+<div id="root" data-composition-id="__ID__" data-width="1080" data-height="1920">
+  <div id="__ID__-panel"><div class="pt-title" id="__ID__-title"></div></div>
+</div>
+
+<script>
+(function () {
+  const P = /*PARAMS*/{"title": "Darum lohnen sich Dips", "items": ["Brust, Schulter und Trizeps in einer Übung", "Braucht nur zwei Griffe", "Leicht schwerer zu machen"], "kind": "plus", "at": [], "x": 60, "y": 230, "dur": 6.0}/*END*/;
+  const $ = (s) => document.getElementById("__ID__-" + s);
+  const panel = $("panel");
+  panel.style.left = (+P.x || 60) + "px";
+  panel.style.top = (+P.y || 230) + "px";
+  if (P.title) $("title").textContent = P.title; else $("title").style.display = "none";
+  const items = (Array.isArray(P.items) ? P.items : []).slice(0, 4);
+  const dur = +P.dur || 6;
+  const kind = P.kind || "plus";
+  // Eine Schriftgroesse fuer alle Punkte, nach dem laengsten (einheitlicher Look, deterministisch).
+  const longest = Math.max(0, ...items.map((t) => String(t).length));
+  const itemFs = longest > 34 ? Math.max(34, Math.floor(46 * 34 / longest)) : 46;
+  const nodes = items.map((text, i) => {
+    const row = document.createElement("div");
+    row.className = "pt-item"; row.id = "__ID__-i" + i;
+    const ic = document.createElement("div");
+    ic.className = "pt-icon" + (kind === "minus" ? " minus" : "");
+    ic.textContent = kind === "steps" ? String(i + 1) : kind === "minus" ? "✕" : "✓";
+    const tx = document.createElement("div");
+    tx.className = "pt-text"; tx.textContent = text;
+    tx.style.fontSize = itemFs + "px";
+    row.append(ic, tx); panel.appendChild(row);
+    return { row, ic };
+  });
+  const at = (Array.isArray(P.at) ? P.at : []).map(Number);
+  const first = 0.45, span = Math.max(0.6, dur - 1.2 - first);
+  const when = (i) => (isFinite(at[i]) ? at[i] : first + (items.length > 1 ? (span * i) / (items.length - 1) : 0));
+
+  const tl = gsap.timeline({ paused: true });
+  tl.fromTo(panel, { autoAlpha: 0, y: 40, scale: 0.96 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.36, ease: "power3.out", immediateRender: true }, 0);
+  tl.fromTo($("title"), { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.3, ease: "power3.out", immediateRender: true }, 0.1);
+  nodes.forEach(({ row, ic }, i) => {
+    tl.fromTo(row, { autoAlpha: 0, x: -36 }, { autoAlpha: 1, x: 0, duration: 0.32, ease: "power3.out", immediateRender: true }, when(i));
+    tl.fromTo(ic, { scale: 0 }, { scale: 1, duration: 0.34, ease: "back.out(2.4)", immediateRender: true }, when(i) + 0.04);
+  });
+  tl.fromTo(panel, { autoAlpha: 1 }, { autoAlpha: 0, y: -30, duration: 0.26, ease: "power2.in", immediateRender: false }, Math.max(when(items.length - 1) + 0.5, dur - 0.3));
+
+  window.__timelines = window.__timelines || {};
+  window.__timelines["__ID__"] = tl;
+})();
+</script>
+</template>
+</body>
+</html>
