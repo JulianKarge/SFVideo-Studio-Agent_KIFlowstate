@@ -2,15 +2,18 @@
 // music.mjs: Beat-Raster eines Musikstuecks und Schnitte auf den Beat legen.
 //
 //   node scripts/shorts/music.mjs analyze <track>                  BPM, Beats, Verlaessigkeit ausgeben
-//   node scripts/shorts/music.mjs <projekt> [--track <datei>] [--max-shift 0.25] [--no-snap]
+//   node scripts/shorts/music.mjs <projekt> [--track <datei>] [--max-shift 0.25] [--no-snap] [--rewindow]
 //
 // Projektmodus: nimmt edl.audio.music.file (oder --track), sucht das lauteste Fenster in Videolaenge, das
 // auf einem Taktanfang beginnt, und verschiebt jeden Schnitt auf den naechsten Beat (hoechstens --max-shift
 // Sekunden, nur wenn der Shot dafuer genug Material im nutzbaren Fenster hat). Danach liegen alle Schnitte
-// auf dem 30-fps-Raster. Grafiken, die an einem Schnitt beginnen, wandern mit. Schreibt edl.json und
-// edit/beats.json. Musik wird nie heruntergeladen: sie kommt aus resources/music/ oder inputs/music/.
+// auf dem 30-fps-Raster. Grafiken und Soundeffekte wandern mit: mit anchor werden sie neu ausgerechnet, ohne
+// anchor bleiben sie an ihrem Schnitt oder an ihrer Stelle im Shot (Aufbau in shorts/README.md).
+// Die Musikstelle wird beim ersten Lauf gewaehlt und dann gesperrt (edl.audio.music.locked): eine spaetere
+// Korrektur am Schnitt tauscht die Musik unter dem Video nicht aus. Neu waehlen: --rewindow oder anderer Track.
+// Schreibt edl.json und edit/beats.json. Musik wird nie heruntergeladen: sie kommt aus resources/music/ oder inputs/music/.
 
-import { projectRoot, editDir, readJson, writeJson, loadMono, fileSha, fail, arg, hasFlag, join, existsSync, resolve, studioRoot, FPS, frames, shotDur, r3, rel } from "./lib.mjs";
+import { projectRoot, editDir, readJson, writeJson, loadMono, fileSha, fail, arg, hasFlag, join, existsSync, resolve, studioRoot, FPS, frames, shotDur, r3, rel, toGrid, resolveAnchors } from "./lib.mjs";
 
 // ---------- Analyse ----------
 
@@ -142,11 +145,18 @@ if (!track) fail(`Musik nicht gefunden: ${edl.audio.music.file}`);
 const cachePath = join(edit, "beats.json");
 let beats = readJson(cachePath, null);
 const sha = fileSha(track);
-if (!beats || beats.sha256 !== sha || beats.analyzer !== ANALYZER) { beats = analyze(track); writeJson(cachePath, beats); }
+// Anderer Track als beim letzten Lauf: neu messen und die Musikstelle neu waehlen.
+const trackChanged = !!beats && beats.sha256 !== sha;
+if (!beats || trackChanged || beats.analyzer !== ANALYZER) { beats = analyze(track); writeJson(cachePath, beats); }
 const total = edl.shots.reduce((a, s) => a + frames(shotDur(s)) / FPS, 0);
-const start = edl.audio.music.locked ? edl.audio.music.start : bestWindow(beats, total + 1);
-edl.audio.music.start = r3(start);
-console.log(`${rel(track)}: ${beats.bpm} BPM, Verlaesslichkeit ${beats.confidence}. Fenster ab ${start.toFixed(2)} s.`);
+const music = edl.audio.music;
+const fits = Number.isFinite(music.start) && music.start + total <= beats.duration + 0.01;
+const keep = music.locked && !trackChanged && !hasFlag("--rewindow") && fits;
+if (music.locked && !keep && !trackChanged && !hasFlag("--rewindow")) console.log("Hinweis: die gesperrte Musikstelle reicht nicht mehr bis zum Ende des Videos, sie wird neu gewaehlt.");
+const start = keep ? music.start : bestWindow(beats, total + 1);
+music.start = r3(start);
+music.locked = true;
+console.log(`${rel(track)}: ${beats.bpm} BPM, Verlaesslichkeit ${beats.confidence}. ${keep ? `Musikstelle bleibt bei ${start.toFixed(2)} s (gesperrt, neu waehlen mit --rewindow).` : `Fenster ab ${start.toFixed(2)} s (ab jetzt gesperrt).`}`);
 
 let grid = beats.beats.map((b) => b - start).filter((b) => b > 0);
 if (beats.confidence < 0.4) {
@@ -160,6 +170,7 @@ if (!hasFlag("--no-snap")) {
   const oldStarts = [];
   let t = 0;
   for (const s of edl.shots) { oldStarts.push(t); t += frames(shotDur(s)) / FPS; }
+  const oldCuts = [...oldStarts, t];
   let moved = 0;
   let acc = 0;
   for (let i = 0; i < edl.shots.length - 1; i++) {
@@ -180,17 +191,33 @@ if (!hasFlag("--no-snap")) {
   }
   const last = edl.shots.at(-1);
   last.out = r3(last.in + (frames(shotDur(last)) / FPS) * last.speed);
-  // Grafiken und Soundeffekte, die an einem alten Schnitt hingen, mitnehmen.
+  // Grafiken und Soundeffekte ohne anchor mitnehmen. Verglichen wird mit einem halben Frame Spielraum: Zeiten in
+  // der EDL haben drei Nachkommastellen (9.933), Schnitte liegen exakt auf dem 30-fps-Raster (9.9333...).
   const newStarts = [];
   t = 0;
   for (const s of edl.shots) { newStarts.push(t); t += frames(shotDur(s)) / FPS; }
-  const shift = (x) => {
-    for (let i = edl.shots.length - 1; i >= 0; i--) if (x >= oldStarts[i] - 1e-6) return r3(x + (newStarts[i] - oldStarts[i]));
-    return x;
-  };
-  for (const o of edl.overlays || []) { const d = o.end - o.start; o.start = shift(o.start); o.end = o.kind === "short-outro" ? r3(t) : r3(Math.min(t, o.start + d)); }
-  for (const c of edl.audio.sfx || []) c.t = shift(c.t);
+  const newCuts = [...newStarts, t];
+  const HALF = 0.5 / FPS;
+  const cutOf = (x) => oldCuts.findIndex((c) => Math.abs(c - x) <= HALF);
+  const shotOf = (x) => { for (let i = oldStarts.length - 1; i >= 0; i--) if (x >= oldStarts[i] - HALF) return i; return 0; };
+  // Lag eine Zeit auf einem Schnitt, liegt sie danach wieder genau auf diesem Schnitt. Sonst behaelt sie ihren
+  // Abstand zum Anfang ihres Shots und rastet auf das Frame-Raster ein.
+  const move = (x) => { const k = cutOf(x); return r3(k >= 0 ? newCuts[k] : toGrid(x + (newStarts[shotOf(x)] - oldStarts[shotOf(x)]))); };
+  for (const o of edl.overlays || []) {
+    if (o.anchor) continue;
+    const d = o.end - o.start;
+    const i0 = shotOf(o.start), oneShot = o.end <= oldCuts[i0 + 1] + HALF;
+    const endOnCut = cutOf(o.end);
+    o.start = move(o.start);
+    if (o.kind === "short-outro") o.end = r3(t);
+    else if (endOnCut >= 0) o.end = r3(newCuts[endOnCut]);
+    // Eine Grafik, die ganz in einem Shot lag, ragt auch nach dem Verschieben nicht in den naechsten.
+    else o.end = r3(Math.min(t, o.start + d, oneShot ? newCuts[i0 + 1] : Infinity));
+  }
+  for (const c of edl.audio.sfx || []) if (!c.anchor) c.t = move(c.t);
   edl.total_duration_s = r3(t);
   console.log(`${moved} Schnitte auf den Beat gelegt. Neue Laenge ${t.toFixed(2)} s.`);
 }
+// Grafiken und Soundeffekte mit anchor neu ausrechnen, Zaehler-Ticks aus clips.json umrechnen.
+for (const n of resolveAnchors(edl, clips)) console.log(`${n.sev === "Fehler" ? "✗" : "!"} ${n.sev}${n.id ? ` ${n.id}` : ""} [${n.code}]: ${n.msg}`);
 writeJson(edlPath, edl);

@@ -66,11 +66,15 @@
   n.textContent = "";
   n.setAttribute("data-v", ticks.length ? "0" : String(goal));
   ticks.forEach((t, i) => {
+    const last = i === ticks.length - 1;
     tl.set(n, { attr: { "data-v": String(i + 1) } }, t);
-    tl.fromTo($("num"), { scale: 1.14 }, { scale: 1, duration: 0.22, ease: "power2.out", immediateRender: false }, t);
+    tl.fromTo($("num"), { scale: last ? 1.24 : 1.14 }, { scale: 1, duration: last ? 0.3 : 0.22, ease: "power2.out", immediateRender: false }, t);
   });
-  const out = Math.max(0.8, dur - 0.28);
-  tl.fromTo(wrap, { autoAlpha: 1 }, { autoAlpha: 0, x: -30, duration: 0.25, ease: "power2.in", immediateRender: false }, out);
+  // Abgang normalerweise 0,28 s vor dem Ende. Faellt die letzte Wiederholung spaet, bleibt die Endzahl so lange
+  // wie moeglich stehen (Abgang dann spaeter und kuerzer), damit sie lesbar ist.
+  const lastTick = ticks.length ? ticks[ticks.length - 1] : 0;
+  const out = Math.max(0.8, Math.min(dur - 0.12, Math.max(dur - 0.28, lastTick + 0.45)));
+  tl.fromTo(wrap, { autoAlpha: 1 }, { autoAlpha: 0, x: -30, duration: Math.max(0.08, Math.min(0.25, dur - out - 0.02)), ease: "power2.in", immediateRender: false }, out);
 
   window.__timelines = window.__timelines || {};
   window.__timelines["__ID__"] = tl;

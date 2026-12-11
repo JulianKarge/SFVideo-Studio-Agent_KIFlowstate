@@ -32,6 +32,8 @@
   const panel = $("panel");
   panel.style.left = (+P.x || 60) + "px";
   panel.style.top = (+P.y || 230) + "px";
+  // Breite des Platzes (unten 870 px, damit rechts die Plattform-Knoepfe frei bleiben), sonst 960.
+  panel.style.width = (+P.w || 960) + "px";
   if (P.title) $("title").textContent = P.title; else $("title").style.display = "none";
   const items = (Array.isArray(P.items) ? P.items : []).slice(0, 4);
   const dur = +P.dur || 6;

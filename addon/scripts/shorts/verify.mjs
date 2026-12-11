@@ -8,7 +8,7 @@
 // Schnitt sowie Anfang und Ende nach edit/verify/. Diese Bilder sieht sich der Agent an (Gesicht im Bild,
 // nichts verdeckt, Text lesbar, Outro sitzt). Exit-Code 1 bei Messfehlern.
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { projectRoot, editDir, readJson, writeText, ffprobeJson, ffmpeg, measureLoudness, loadConfig, shotStarts, join, resolve, basename, existsSync, mkdirSync, hasFlag, fail, FPS, rel } from "./lib.mjs";
 
@@ -40,6 +40,8 @@ if (final && a) {
 // Bildstreifen: 8 Bilder je Fenster nebeneinander.
 const out = join(edit, "verify");
 mkdirSync(out, { recursive: true });
+// Alte Bildstreifen frueherer Renders entfernen, damit nur die aktuellen im Ordner liegen.
+for (const n of readdirSync(out)) if (/\.jpg$/i.test(n)) rmSync(join(out, n), { force: true });
 const { starts } = shotStarts(edl);
 const total = Math.min(dur, edl.total_duration_s);
 const windows = [[0, Math.min(2, total)], ...starts.slice(1).map((c) => [Math.max(0, c - 1), Math.min(total, c + 1)]), [Math.max(0, total - 2), total]];

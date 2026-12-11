@@ -32,9 +32,10 @@ mit Schnitt, Musik, Grafiken, Untertiteln und optional meiner Stimme.
 
 3. Erstes Short mit dem Skill shortform: Leg projects/<datum>_<name>/ aus shorts/_template an und
    sag mir, wohin ich Clips und meine Sprachnachricht (brief.m4a) legen soll. Dann: intake,
-   Kontaktboegen ansehen, clips.json und edl.json schreiben, check.mjs, und zeig mir den Plan
-   (edit/plan.md) bevor du schneidest. Nach meinem Ok: Musik auf den Beat, Stimme, Untertitel,
-   bauen, mit verify.mjs pruefen, jeden Bildstreifen ansehen, Posting-Paket schreiben.
+   Kontaktboegen ansehen, clips.json und edl.json schreiben,
+   Musik waehlen und die Schnitte auf den Beat legen, check.mjs, und zeig mir den Plan
+   (edit/plan.md) bevor du schneidest. Nach meinem Ok: Stimme, Untertitel, bauen, mit verify.mjs
+   pruefen, jeden Bildstreifen ansehen, Posting-Paket schreiben.
 
 4. Speichere nur Regeln, die ich ausdruecklich fuer immer will, in brand/preferences.md.
    Korrekturen an einem Short bleiben in dessen PROJECT.md.

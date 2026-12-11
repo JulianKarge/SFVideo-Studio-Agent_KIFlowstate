@@ -6,8 +6,9 @@
 //
 // Kopiert addon/ in das Studio, ohne vorhandene Dateien zu ueberschreiben (geaenderte Dateien werden nur
 // gemeldet). Traegt die sechs Shorts-Vorlagen in library/index.json ein (status "candidate"), haengt einen
-// Abschnitt an AGENTS.md, ergaenzt .env.example (PEXELS_API_KEY) und .gitignore (projects/*/edit/) und legt
-// shorts/config.json aus der Vorlage an. Mehrfach ausfuehrbar: was schon da ist, bleibt.
+// Abschnitt an AGENTS.md, ergaenzt .env.example (PEXELS_API_KEY) und .gitignore (projects/*/edit/ und den
+// Ordner .shortform-pack/ mit dieser Erweiterung) und legt shorts/config.json aus der Vorlage an.
+// Mehrfach ausfuehrbar: was schon da ist, bleibt.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -92,8 +93,12 @@ const envPath = join(target, ".env.example");
 const envAdd = "\n# Pexels (optional, kostenlos): fremdes Videomaterial fuer Shorts ueber die API.\n# Schluessel anlegen: https://www.pexels.com/api/ (du selbst). Lizenz: kommerziell nutzbar.\nPEXELS_API_KEY=\n";
 const envNeeds = !existsSync(envPath) || !readFileSync(envPath, "utf8").includes("PEXELS_API_KEY");
 const giPath = join(target, ".gitignore");
-const giAdd = "\n# Shorts: Arbeitsdateien und Zwischenspeicher\nprojects/*/edit/\n";
-const giNeeds = !existsSync(giPath) || !readFileSync(giPath, "utf8").includes("projects/*/edit/");
+const giNow = existsSync(giPath) ? readFileSync(giPath, "utf8") : "";
+// Jede Zeile nur anhaengen, wenn sie noch fehlt (auch bei einem zweiten Lauf nach einem Update der Erweiterung).
+const giLines = [["projects/*/edit/", "# Shorts: Arbeitsdateien und Zwischenspeicher"], [".shortform-pack/", "# Shorts: geklonte Erweiterung (eigenes Git-Repo, gehoert nicht ins Studio-Repo)"]]
+  .filter(([line]) => !giNow.split(/\r?\n/).some((l) => l.trim() === line));
+const giAdd = giLines.map(([line, why]) => `\n${why}\n${line}\n`).join("");
+const giNeeds = giLines.length > 0;
 const cfgPath = join(target, "shorts", "config.json");
 const cfgNeeds = !existsSync(cfgPath);
 
@@ -102,7 +107,7 @@ console.log(`Neu: ${plan.add.length} Dateien. Schon gleich: ${plan.same.length}.
 for (const [, to] of plan.differs) console.log(`  ! ${rel(to)} existiert mit anderem Inhalt, nicht ueberschrieben`);
 console.log(`library/index.json: ${newEntries.length} Vorlagen neu eintragen.`);
 console.log(`AGENTS.md: ${agentsNeeds ? "Abschnitt Shorts anhaengen" : "Abschnitt schon vorhanden"}.`);
-console.log(`.env.example: ${envNeeds ? "PEXELS_API_KEY ergaenzen" : "ok"}. .gitignore: ${giNeeds ? "projects/*/edit/ ergaenzen" : "ok"}. shorts/config.json: ${cfgNeeds ? "aus Vorlage anlegen" : "vorhanden"}.`);
+console.log(`.env.example: ${envNeeds ? "PEXELS_API_KEY ergaenzen" : "ok"}. .gitignore: ${giNeeds ? `${giLines.map(([l]) => l).join(" und ")} ergaenzen` : "ok"}. shorts/config.json: ${cfgNeeds ? "aus Vorlage anlegen" : "vorhanden"}.`);
 
 if (!apply) {
   console.log("\nNichts geschrieben. Installieren mit: node install.mjs <studio-ordner> --apply");
@@ -112,6 +117,7 @@ for (const [from, to] of plan.add) { mkdirSync(dirname(to), { recursive: true })
 if (newEntries.length) { idx.entries.push(...newEntries); idx.updated = new Date().toISOString().slice(0, 10); writeFileSync(idxPath, JSON.stringify(idx, null, 2) + "\n", "utf8"); }
 if (agentsNeeds) writeFileSync(agentsPath, agents.replace(/\s*$/, "\n\n") + AGENTS_BLOCK, "utf8");
 if (envNeeds) writeFileSync(envPath, (existsSync(envPath) ? readFileSync(envPath, "utf8") : "") + envAdd, "utf8");
-if (giNeeds) writeFileSync(giPath, (existsSync(giPath) ? readFileSync(giPath, "utf8") : "") + giAdd, "utf8");
-if (cfgNeeds) copyFileSync(join(target, "shorts", "config.example.json"), cfgPath);
+if (giNeeds) writeFileSync(giPath, giNow + giAdd, "utf8");
+// config.json ist die Vorlage ohne deren Hinweistext (der erklaert nur die Vorlage selbst).
+if (cfgNeeds) writeFileSync(cfgPath, readFileSync(join(target, "shorts", "config.example.json"), "utf8").replace(/^\s*"_hinweis": "Vorlage\.[^\n]*\n/m, ""), "utf8");
 console.log("\n✓ Installiert. Weiter mit: node scripts/build-tokens.mjs, dann node scripts/shorts/doctor.mjs, dann Skill shortform-setup.");

@@ -16,7 +16,7 @@ import {
   projectRoot, editDir, readJson, writeJson, writeText, readFileSync, existsSync, mkdirSync, join, resolve, basename, studioRoot,
   ffmpeg, hf, measureLoudness, loadConfig, loadTokens, FPS, W, H, frames, shotDur, shotStarts, r3, sha, rel, fail,
 } from "./lib.mjs";
-import { cropRect, coreRect, place, BOXES } from "./layout.mjs";
+import { cropRect, coreRect, placeAll, PlacementError } from "./layout.mjs";
 import { readTokens, tokensToCss, injectTokens } from "../build-tokens.mjs";
 
 const root = projectRoot(process.argv[2]);
@@ -213,7 +213,10 @@ function instantiate(kind, id, params) {
   const html = readFileSync(templatePath(kind), "utf8");
   const m = html.match(PARAMS_RE);
   if (!m) fail(`library/${kind}/compositions/block.html hat keinen /*PARAMS*/{...}/*END*/-Block`);
-  const merged = { ...JSON.parse(m[1]), ...params };
+  // Die Standardwerte der Vorlage sind Demo-Inhalte fuer die Vorschau (Beispieltext, Beispiel-Ticks). Im Short
+  // zaehlen nur die Werte aus der EDL: Texte und Listen der Vorlage werden geleert, Zahlen (Position, Dauer) bleiben.
+  const blank = Object.fromEntries(Object.entries(JSON.parse(m[1])).map(([k, v]) => [k, typeof v === "string" ? "" : Array.isArray(v) ? [] : v]));
+  const merged = { ...blank, ...params };
   return html.replace(PARAMS_RE, () => `/*PARAMS*/${JSON.stringify(merged)}/*END*/`).replaceAll("__ID__", id);
 }
 
@@ -241,13 +244,13 @@ function compose(edl) {
   if (existsSync(join(comp, "assets", "mix.m4a"))) hosts.push(`<audio id="mix" src="assets/mix.m4a" data-start="0" data-duration="${total.toFixed(3)}" data-track-index="1" data-volume="1"></audio>`);
   let track = 2;
   const shotsIn = (a, b) => edl.shots.filter((s, i) => starts[i] < b - 0.005 && a < starts[i] + frames(shotDur(s)) / FPS - 0.005);
-  for (const o of edl.overlays || []) {
+  // Gleiche Platzierung wie in check.mjs: der Reihe nach, zeitgleiche Grafiken weichen einander aus.
+  const placed = placeAll(edl.overlays || [], (o) => shotsIn(o.start, o.end).map((s) => coreRect(s, byId.get(s.source))).filter(Boolean), captionsOn);
+  for (const [k, o] of (edl.overlays || []).entries()) {
     const params = { ...(o.params || {}), dur: r3(o.end - o.start) };
-    if (BOXES[o.kind]) {
-      const cores = shotsIn(o.start, o.end).map((s) => coreRect(s, byId.get(s.source))).filter(Boolean);
-      const p = place(o.kind, o.zone ?? "auto", cores, captionsOn, o.params || {});
-      Object.assign(params, { x: p.x, y: p.y });
-    }
+    const p = placed[k];
+    if (p instanceof PlacementError) fail(`${o.id}: ${p.message} (erst node scripts/shorts/check.mjs ausfuehren)`);
+    if (p) Object.assign(params, { x: p.x, y: p.y, w: p.w });
     if (o.kind === "short-outro") Object.assign(params, { brand: params.brand ?? tokens.brand?.name ?? "", cta: params.cta ?? cfg.outro.cta ?? "" });
     const id = `${o.kind}-${o.id}`.replace(/[^a-z0-9-]/gi, "-");
     writeText(join(comp, "compositions", `${id}.html`), instantiate(o.kind, id, params));

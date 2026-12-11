@@ -9,18 +9,23 @@ import { W, H } from "./lib.mjs";
 export const SAFE = { top: 200, bottom: 1520, right_x: 930, right_from_y: 760 };
 export const CAPTION_BAND = [150, 1290, 780, 210];
 export const MARGIN = 24;
+// Abstand zwischen zwei Grafiken, die gleichzeitig zu sehen sind.
+export const GAP = 16;
 
-// Kasten und erlaubte Ankerpunkte je Grafik-Art, in Reihenfolge der Vorliebe.
-// x = "R" heisst rechtsbuendig mit 60 px Rand (x = 1020 - Breite).
+// Kasten und erlaubte Ankerpunkte je Grafik-Art, in Reihenfolge der Vorliebe: [Name, x, y, Breite?].
+// x = "R" heisst rechtsbuendig: oben mit 60 px Rand (x = 1020 - Breite), neben den Plattform-Knoepfen
+// (unterhalb y 760) buendig mit deren linker Kante (x = 930 - Breite).
+// Die unteren Plaetze der breiten Grafiken sind 870 px breit, damit sie links von den Knoepfen enden.
 export const BOXES = {
-  "short-hook": { box: [960, 340], anchors: [["oben", 60, 230], ["unten", 60, 960]] },
+  "short-hook": { box: [960, 340], anchors: [["oben", 60, 230], ["unten", 60, 960, 870], ["unten-tief", 60, 1210, 870]] },
   "short-label": { box: [640, 200], anchors: [["oben-links", 60, 230], ["oben-rechts", "R", 230], ["unten-links", 60, 1060], ["unten-rechts", "R", 1060]] },
   "short-counter": { box: [620, 230], anchors: [["oben-links", 60, 230], ["oben-rechts", "R", 230], ["unten-links", 60, 1030]] },
-  "short-points": { box: [960, 520], anchors: [["oben", 60, 230], ["unten", 60, 740]] },
+  "short-points": { box: [960, 520], anchors: [["oben", 60, 230], ["unten", 60, 740, 870]] },
 };
 
 // Geschaetzte Groesse aus dem Text (gleiche Regeln wie in den Vorlagen), damit kurze Karten auch neben der Person Platz finden.
-export function boxSize(kind, params = {}) {
+// width: Breite des Ankerplatzes fuer die breiten Grafiken (Hook, Punkte), sonst 960.
+export function boxSize(kind, params = {}, width = undefined) {
   const len = (s) => String(s ?? "").length;
   if (kind === "short-label") {
     const t = len(params.title), s = len(params.sub), k = len(params.kicker);
@@ -31,19 +36,26 @@ export function boxSize(kind, params = {}) {
     return [Math.min(640, Math.ceil(inner + 16 + 26 + 34 + 20)), Math.ceil(h)];
   }
   if (kind === "short-hook") {
+    const w = width ?? 960;
     const c = len(params.text);
     const fs = c <= 18 ? 120 : c <= 30 ? 104 : c <= 44 ? 88 : 74;
-    const lines = Math.max(1, Math.ceil((c * 0.56 * fs) / 960));
-    return [960, Math.ceil(lines * fs * 1.04 + (params.sub ? 18 + 46 * 1.3 + 20 : 0) + 20)];
+    const lines = Math.max(1, Math.ceil((c * 0.56 * fs) / w));
+    return [w, Math.ceil(lines * fs * 1.04 + (params.sub ? 18 + 46 * 1.3 + 20 : 0) + 20)];
   }
   if (kind === "short-points") {
-    const n = Math.min(4, (params.items || []).length || 3);
-    return [960, Math.ceil(64 + (params.title ? 66 + 20 : 0) + n * 74 + (n - 1) * 20)];
+    const w = width ?? 960;
+    const items = (params.items || []).slice(0, 4);
+    const n = items.length || 3;
+    // Im schmaleren Kasten brechen lange Punkte um: je Punkt die Zeilen schaetzen.
+    const longest = Math.max(0, ...items.map(len));
+    const fs = longest > 34 ? Math.max(34, Math.floor((46 * 34) / longest)) : 46;
+    const rows = w >= 960 ? n * 74 : (items.length ? items : ["", "", ""]).reduce((a, t) => a + Math.max(74, Math.ceil((len(t) * 0.52 * fs) / (w - 164)) * fs * 1.15), 0);
+    return [w, Math.ceil(64 + (params.title ? 66 + 20 : 0) + rows + (n - 1) * 20)];
   }
   return BOXES[kind]?.box ?? null;
 }
 
-const ZONE_NAMES = { top: ["oben", "oben-links", "oben-rechts"], lower: ["unten", "unten-links", "unten-rechts"] };
+const ZONE_NAMES = { top: ["oben", "oben-links", "oben-rechts"], lower: ["unten", "unten-links", "unten-rechts", "unten-tief"] };
 
 export function cropRect(width, height, zoom, center) {
   let bw, bh;
@@ -84,20 +96,44 @@ export function coreRect(shot, clip) {
 export class PlacementError extends Error {}
 
 // Erster Ankerpunkt, der Kopf und Rumpf freilaesst (und das Untertitelband, wenn Untertitel laufen).
-export function place(kind, zone, cores, captionsOn, params = {}) {
+// taken: Rechtecke von Grafiken, die zur selben Zeit schon platziert sind; auch sie bleiben frei.
+export function place(kind, zone, cores, captionsOn, params = {}, taken = []) {
   const spec = BOXES[kind];
   if (!spec) return null;
-  const [w, h] = boxSize(kind, params);
   const allowed = zone && zone !== "auto" ? ZONE_NAMES[zone] ?? [zone] : null;
-  for (const [name, ax, y] of spec.anchors) {
+  for (const [name, ax, y, aw] of spec.anchors) {
     if (allowed && !allowed.includes(name)) continue;
-    const x = ax === "R" ? W - 60 - w : ax;
-    // Rechte Plattform-Knoepfe (unterhalb y 760) freihalten.
-    if (x + w > SAFE.right_x && y + h > SAFE.right_from_y) continue;
+    const [w, h] = boxSize(kind, params, aw);
+    // Rechte Plattform-Knoepfe (unterhalb y 760) freihalten: rechtsbuendige Plaetze enden dort an deren linker Kante.
+    const beside = y + h > SAFE.right_from_y;
+    const x = ax === "R" ? (beside ? SAFE.right_x : W - 60) - w : ax;
+    if (x + w > SAFE.right_x && beside) continue;
+    // Unten beginnt die Plattform-Oberflaeche (Titel, Beschreibung).
+    if (y + h > SAFE.bottom) continue;
     const r = [x, y, w, h];
     if (captionsOn && intersects(r, CAPTION_BAND)) continue;
     if (cores.some((c) => c && intersects(r, c, MARGIN))) continue;
+    if (taken.some((t) => t && intersects(r, t, GAP))) continue;
     return { anchor: name, x, y, w, h };
   }
-  throw new PlacementError(`kein freier Platz fuer ${kind}${allowed ? ` in Zone ${zone}` : ""}: Ausschnitt (Zoom/Zentrum) aendern oder Zone wechseln`);
+  throw new PlacementError(`kein freier Platz fuer ${kind}${allowed ? ` in Zone ${zone}` : ""}: Ausschnitt (Zoom/Zentrum) aendern, Zone wechseln oder eine gleichzeitige Grafik zeitlich versetzen`);
+}
+
+// Alle Grafiken in der Reihenfolge der EDL platzieren. Wer zuerst steht, behaelt seinen Platz; eine spaetere Grafik,
+// die sich zeitlich ueberschneidet, weicht auf den naechsten freien Ankerpunkt aus. coresOf(overlay) liefert die
+// Kopf-und-Rumpf-Rechtecke der Shots unter der Grafik. Ergebnis je Grafik: Platz, PlacementError oder null (Vollbild).
+export function placeAll(overlays, coresOf, captionsOn) {
+  const done = [];
+  return (overlays || []).map((o) => {
+    if (!BOXES[o.kind]) return null;
+    const taken = done.filter((d) => d.start < o.end - 0.005 && o.start < d.end - 0.005).map((d) => d.rect);
+    try {
+      const p = place(o.kind, o.zone ?? "auto", coresOf(o), captionsOn, o.params || {}, taken);
+      done.push({ start: o.start, end: o.end, rect: [p.x, p.y, p.w, p.h] });
+      return p;
+    } catch (e) {
+      if (e instanceof PlacementError) return e;
+      throw e;
+    }
+  });
 }

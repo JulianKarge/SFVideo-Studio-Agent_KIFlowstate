@@ -4,16 +4,17 @@
 //   node scripts/shorts/check.mjs <projekt>            pruefen, edl.json normalisieren, edit/plan.md schreiben
 //   node scripts/shorts/check.mjs <projekt> --quiet    nur Fehler und Warnungen
 //
-// Liest edit/brief.json, edit/clips.json und edit/edl.json (die schreibt der Agent selbst). Fehler blockieren
+// Liest edit/brief.json, edit/clips.json und edit/edl.json (die schreibt der Agent selbst). Rechnet Grafiken und
+// Soundeffekte mit anchor und Zaehler mit ticks_from neu aus (Aufbau in shorts/README.md). Fehler blockieren
 // den Bau, Warnungen sind Geschmacksregeln aus dem Format und landen im Plan. Normalisiert die EDL:
 // In- und Out-Punkte auf das 30-fps-Raster, total_duration_s aus den Shots berechnet.
 // Exit-Code 1 bei Fehlern.
 
 import {
   projectRoot, editDir, readJson, writeJson, writeText, loadFormat, loadConfig, FPS, frames, shotDur, shotStarts, r3, join,
-  existsSync, hasFlag, rel,
+  existsSync, hasFlag, rel, resolveAnchors, studioRoot,
 } from "./lib.mjs";
-import { BOXES, coreRect, intersects, place, PlacementError, CAPTION_BAND, windowFor, SAFE } from "./layout.mjs";
+import { coreRect, intersects, placeAll, PlacementError, CAPTION_BAND, windowFor } from "./layout.mjs";
 
 const root = projectRoot(process.argv[2]);
 const edit = editDir(root);
@@ -52,6 +53,8 @@ for (const s of edl.shots) {
 }
 const { starts, total } = shotStarts(edl);
 edl.total_duration_s = r3(total);
+// Grafiken und Soundeffekte mit anchor an ihre Shots haengen, Zaehler-Ticks aus clips.json umrechnen.
+for (const n of resolveAnchors(edl, byId)) findings.push({ sev: n.sev, shot: n.id, code: n.code, msg: n.msg });
 
 // ---------- Regeln ----------
 const P = fmt.pacing;
@@ -104,15 +107,21 @@ for (const o of edl.overlays) {
   if (!(o.end > o.start)) err(o.id, "overlay_time", "Ende muss nach dem Start liegen");
   if (o.end > total + 1 / FPS) err(o.id, "overlay_time", `endet nach dem Video (${o.end} > ${total.toFixed(2)})`);
   if (o.kind === "short-outro" && o.end - o.start > (cfg.outro.max_s ?? 2) + 1 / FPS) err(o.id, "outro", `Outro ${(o.end - o.start).toFixed(1)} s, erlaubt ${cfg.outro.max_s ?? 2} s`);
-  if (!BOXES[o.kind]) continue;
-  const cores = shotsIn(o.start, o.end).map((s) => coreRect(s, byId.get(s.source))).filter(Boolean);
-  try {
-    const p = place(o.kind, o.zone ?? "auto", cores, captionsOn, o.params || {});
-    o.placed = { anchor: p.anchor, x: p.x, y: p.y };
-  } catch (e) {
-    if (e instanceof PlacementError) err(o.id, "placement", e.message); else throw e;
+  // Zaehler: Zahl muss zum Bild passen, die letzte Wiederholung muss lesbar bleiben.
+  const ticks = o.kind === "short-counter" && Array.isArray(o.params?.ticks) ? o.params.ticks : [];
+  if (ticks.length) {
+    const goal = o.params.sets?.[o.params.active ?? 0]?.reps;
+    if (goal != null && goal !== ticks.length) warn(o.id, "count_mismatch", `Satz-Chip nennt ${goal} Wiederholungen, im Bild zaehlt der Zaehler ${ticks.length}: Zahl in sets anpassen oder den Shot so schneiden, dass beides stimmt`);
+    const late = o.end - o.start - Math.max(...ticks);
+    if (late < 0.4) warn(o.id, "last_tick", `letzte Wiederholung ${late.toFixed(2)} s vor dem Ende der Grafik: die Endzahl ist kaum lesbar. Shot spaeter enden lassen oder die Grafik ueber den Schnitt stehen lassen (anchor.end_offset)`);
   }
 }
+// Platzierung: der Reihe nach, zeitgleiche Grafiken weichen einander aus.
+placeAll(edl.overlays, (o) => shotsIn(o.start, o.end).map((s) => coreRect(s, byId.get(s.source))).filter(Boolean), captionsOn).forEach((p, i) => {
+  const o = edl.overlays[i];
+  if (p instanceof PlacementError) { delete o.placed; err(o.id, "placement", p.message); }
+  else if (p) o.placed = { anchor: p.anchor, x: p.x, y: p.y, w: p.w };
+});
 // Untertitel ueber Kopf/Rumpf?
 if (captionsOn) {
   const capPath = join(edit, "captions.json");
@@ -137,7 +146,15 @@ const fmtT = (t) => `${t.toFixed(1)} s`;
 const lines = [];
 lines.push(`# Plan: ${brief.topic ?? intake.project}`, "");
 lines.push(`Format ${fmt.title ?? fmt.id}, Modus ${mode}, Laenge ${fmtT(total)}${target ? ` (Ziel ${target} s)` : ""}.`);
-lines.push(`Stimme: ${a.voice ? "ja" : brief.voice === "none" || mode === "music" ? "keine" : `${brief.voice ?? "offen"} (noch nicht erzeugt)`}. Musik: ${a.music ? a.music.file.split("/").pop() : brief.music ?? "keine"}. Untertitel: ${captionsOn ? "ja" : "nein"}.`, "");
+// Musik mit Titel aus dem Katalog und Tempo, sobald der Track in der EDL steht (vor dem Plan waehlen).
+let musicLine = brief.music ? `noch kein Track gewaehlt (Wunsch: ${brief.music})` : "keine";
+if (a.music) {
+  const name = a.music.file.split("/").pop();
+  const entry = (readJson(join(studioRoot, "resources", "music", "catalog.json"), { tracks: [] }).tracks || []).find((t) => t.file === name);
+  const beats = readJson(join(edit, "beats.json"), null);
+  musicLine = `${entry?.title ?? name}${entry?.license ? ` (${entry.license})` : ""}${beats?.bpm ? `, ${beats.bpm} BPM, ab ${a.music.start ?? 0} s im Track` : ""}`;
+}
+lines.push(`Stimme: ${a.voice ? "ja" : brief.voice === "none" || mode === "music" ? "keine" : `${brief.voice ?? "offen"} (noch nicht erzeugt)`}. Musik: ${musicLine}. Untertitel: ${captionsOn ? "ja" : "nein"}.`, "");
 lines.push("## Shots", "", "| # | Zeit | Clip | Inhalt | Bild | Tempo | Rolle |", "|---|---|---|---|---|---|---|");
 edl.shots.forEach((s, i) => {
   const c = byId.get(s.source) || {};
@@ -148,7 +165,11 @@ edl.shots.forEach((s, i) => {
 if (edl.overlays.length) {
   lines.push("", "## Grafiken", "", "| Zeit | Grafik | Text | Platz |", "|---|---|---|---|");
   for (const o of edl.overlays) {
-    const text = Object.entries(o.params || {}).filter(([, v]) => typeof v === "string").map(([, v]) => v).join(" / ");
+    let text = Object.entries(o.params || {}).filter(([, v]) => typeof v === "string" && v).map(([, v]) => v).join(" / ");
+    if (o.kind === "short-counter") {
+      const n = (o.params?.ticks || []).length || o.params?.sets?.[o.params?.active ?? 0]?.reps;
+      if (n) text += `${text ? " / " : ""}${(o.params?.ticks || []).length ? "zaehlt bis" : "zeigt"} ${n}`;
+    }
     lines.push(`| ${fmtT(o.start)}-${fmtT(o.end)} | ${o.kind} | ${text || "-"} | ${o.placed?.anchor ?? (o.kind === "short-outro" ? "Vollbild" : "-")} |`);
   }
 }

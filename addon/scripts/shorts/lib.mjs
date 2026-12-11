@@ -252,4 +252,62 @@ export function shotStarts(edl) {
   return { starts, total: t };
 }
 
+// ---------- Anker und Zaehler-Ticks ----------
+
+// Grafiken und Soundeffekte koennen an einem Shot haengen statt an festen Sekunden. Dann rechnen check.mjs und
+// music.mjs die Zeiten bei jedem Lauf neu aus, auch wenn sich Schnitte verschieben:
+//   overlay.anchor     = { shot, offset?, dur? }  oder  { shot, offset?, end_shot?, end_offset? }   -> start, end
+//   sfx.anchor         = { shot, offset? }   (shot "end" = Ende des Videos)                        -> t
+//   overlay.ticks_from = { clip, rep }   -> params.ticks (Sekunden ab Start der Grafik) aus clips.json reps[rep].ticks
+// Ohne anchor gelten start, end und t wie eingetragen. Rueckgabe: Hinweise { sev, id, code, msg }.
+export function resolveAnchors(edl, clipsById) {
+  const notes = [];
+  const note = (sev, id, code, msg) => notes.push({ sev, id, code, msg });
+  const { starts, total } = shotStarts(edl);
+  const ends = edl.shots.map((s, i) => starts[i] + frames(shotDur(s)) / FPS);
+  const at = new Map(edl.shots.map((s, i) => [s.id, i]));
+  for (const o of edl.overlays || []) {
+    const a = o.anchor;
+    if (!a) continue;
+    if (!at.has(a.shot) || (a.end_shot && !at.has(a.end_shot))) { note("Fehler", o.id, "anchor", `anchor nennt einen Shot, den es nicht gibt (${[a.shot, a.end_shot].filter(Boolean).join(", ")})`); continue; }
+    const s0 = starts[at.get(a.shot)] + (a.offset ?? 0);
+    const e0 = a.dur != null ? s0 + a.dur : ends[at.get(a.end_shot ?? a.shot)] + (a.end_offset ?? 0);
+    o.start = r3(Math.max(0, s0));
+    o.end = r3(Math.min(total, e0));
+  }
+  for (const c of edl.audio?.sfx || []) {
+    const a = c.anchor;
+    if (!a) continue;
+    if (a.shot !== "end" && !at.has(a.shot)) { note("Fehler", null, "anchor", `Soundeffekt: anchor nennt Shot ${a.shot}, den es nicht gibt`); continue; }
+    c.t = r3(Math.max(0, (a.shot === "end" ? total : starts[at.get(a.shot)]) + (a.offset ?? 0)));
+  }
+  for (const o of edl.overlays || []) {
+    const tf = o.ticks_from;
+    if (!tf) continue;
+    o.params ??= {};
+    const clip = clipsById.get(tf.clip);
+    const rep = clip?.reps?.[tf.rep ?? 0];
+    if (!rep || !Array.isArray(rep.ticks) || !rep.ticks.length) {
+      o.params.ticks = [];
+      note("Warnung", o.id, "ticks_from", `clips.json hat fuer ${tf.clip} keine ticks in reps[${tf.rep ?? 0}]: der Zaehler zeigt nur die Zahl, er zaehlt nicht mit`);
+      continue;
+    }
+    // Shots dieses Clips, die unter der Grafik liegen.
+    const under = edl.shots.map((s, i) => ({ s, i })).filter(({ s, i }) => s.source === tf.clip && starts[i] < o.end - 0.005 && o.start < ends[i] - 0.005);
+    const inShot = (src) => under.find(({ s }) => s.in - 1e-6 <= src && src < s.out);
+    const ticks = [];
+    for (const src of rep.ticks) {
+      const hit = inShot(src);
+      const t = hit ? starts[hit.i] + (src - hit.s.in) / hit.s.speed - o.start : NaN;
+      if (t >= 0 && t <= o.end - o.start) ticks.push(r3(t));
+    }
+    o.params.ticks = ticks;
+    if (ticks.length < rep.ticks.length) note("Warnung", o.id, "ticks_cut", `${rep.ticks.length - ticks.length} von ${rep.ticks.length} Wiederholungen aus clips.json liegen nicht in den Shots unter dem Zaehler: er zaehlt bis ${ticks.length}`);
+    // Wiederholungen im Bild, die dieser Zaehler nicht mitzaehlt (stehen in einem anderen reps-Eintrag des Clips).
+    const extra = (clip.reps || []).flatMap((r, k) => (k === (tf.rep ?? 0) ? [] : r.ticks || [])).filter((src) => inShot(src));
+    if (extra.length) note("Warnung", o.id, "ticks_extra", `im Bild laufen ${extra.length} weitere Wiederholungen (bei ${extra.map((x) => `${x} s`).join(", ")} im Clip), die der Zaehler nicht mitzaehlt: Shot kuerzen oder mitzaehlen`);
+  }
+  return notes;
+}
+
 export { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, statSync, join, dirname, resolve, basename, extname };

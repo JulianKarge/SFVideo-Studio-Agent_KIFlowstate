@@ -32,7 +32,7 @@
   "questions": [
     "Welcher Modus: nur Musik, Erklaerung mit Stimme oder Mix?",
     "Stimme: ElevenLabs, eigene Aufnahme oder keine?",
-    "Gibt es eine Satz-Struktur oder Wiederholungszahlen, die eingeblendet werden sollen (nur echte Zahlen)?"
+    "Sollen Saetze und Wiederholungen eingeblendet und mitgezaehlt werden? (Gezaehlt wird im Material; nennst du eigene Zahlen, gleiche ich sie ab und frage bei Abweichungen nach.)"
   ],
   "post": { "hashtags_hint": ["calisthenics", "workout", "training"], "tone": "motivierend, konkret, kein Hype" }
 }

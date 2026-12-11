@@ -31,10 +31,13 @@ let next = Math.max(0, ...before.clips.map((c) => Number(c.id.slice(1)) || 0)) +
 
 const probe = {};
 const clips = [];
+const broken = [];
 for (const { f, kind } of clipFiles) {
   const file = rel(f, root);
+  // Eine Datei, die sich nicht lesen laesst (zum Beispiel unvollstaendig kopiert), wird gemeldet und uebersprungen.
+  let p;
+  try { p = probeMedia(f); } catch { broken.push(file); continue; }
   const id = known.get(file) ?? `c${String(next++).padStart(2, "0")}`;
-  const p = probeMedia(f);
   if (p.kind !== "video") continue;
   probe[id] = { ...p, file };
   clips.push({
@@ -69,3 +72,7 @@ console.log(`Auftrag: ${brief.source ?? "fehlt"}${brief.engine ? ` (transkribier
 if (voice.length) console.log(`Eigene Sprachaufnahmen: ${voice.map((v) => v.file).join(", ")}`);
 if (music.length) console.log(`Projektmusik: ${music.map((m) => m.file).join(", ")}`);
 console.log(`-> ${rel(join(edit, "intake.json"))}, edit/brief_transcript.md`);
+if (broken.length) {
+  for (const b of broken) console.error(`✗ ${b} laesst sich nicht lesen und fehlt in der Liste. Die Datei ist vermutlich beschaedigt oder unvollstaendig kopiert: neu nach inputs/ legen und intake.mjs erneut ausfuehren.`);
+  process.exitCode = 1;
+}
