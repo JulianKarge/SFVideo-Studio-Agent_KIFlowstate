@@ -120,6 +120,8 @@ Zeitleiste) und schreiben sie in die EDL:
 
 Ohne `anchor` gelten `start` und `end` so, wie du sie eintraegst (Beispiel o99). Soundeffekte gehen genauso:
 `"anchor": { "shot": "s03", "offset": -0.2 }` statt `"t"`; `"shot": "end"` meint das Ende des Videos.
+`gain_db` eines Soundeffekts wirkt auf den eingepegelten Effekt (jede Datei wird vorher auf denselben Bezugspegel
+gebracht): `-12` ist leise, aber unter Musik noch zu hoeren, `-6` deutlich, `0` so laut wie die Musik.
 Eine Korrektur wie "die Karte eine halbe Sekunde spaeter" ist dann `offset` plus 0,5, danach `check.mjs`.
 
 ### Grafiken: Inhalt

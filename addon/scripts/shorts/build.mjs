@@ -14,7 +14,7 @@
 import { copyFileSync, rmSync, readdirSync, statSync } from "node:fs";
 import {
   projectRoot, editDir, readJson, writeJson, writeText, readFileSync, existsSync, mkdirSync, join, resolve, basename, studioRoot,
-  ffmpeg, hf, measureLoudness, loadConfig, loadTokens, FPS, W, H, frames, shotDur, shotStarts, r3, sha, rel, fail,
+  ffmpeg, hf, measureLoudness, measureRmsPeak, loadConfig, loadTokens, FPS, W, H, frames, shotDur, shotStarts, r3, sha, rel, fail,
 } from "./lib.mjs";
 import { cropRect, coreRect, placeAll, PlacementError } from "./layout.mjs";
 import { readTokens, tokensToCss, injectTokens } from "../build-tokens.mjs";
@@ -123,6 +123,10 @@ function atmo(edl, probe, dir) {
 // ---------- mix ----------
 
 const BED = { mix: -21, explainer: -24, music: -14 };
+// Soundeffekte sind sehr unterschiedlich laut aufgenommen (die mitgelieferten sind leise). Jeder Effekt wird erst auf
+// einen festen Bezugspegel gebracht (lauteste 50 ms bei -12 dBFS), darauf wirkt gain_db: -12 ist leise, aber unter
+// Musik noch zu hoeren, -6 deutlich, 0 so laut wie die Musik.
+const SFX_REF = -12;
 
 function gainTo(file, target) {
   const m = measureLoudness(file);
@@ -159,10 +163,14 @@ function mix(edl) {
       buses.push("[musd]");
     } else { chains.push(`${c}[mus]`); buses.push("[mus]"); }
   } else if (voiceLabel) chains.push(`[vosc]anullsink`);
+  const sfxLevel = new Map();
   for (const [n, cue] of (a.sfx || []).entries()) {
-    const i = add(["-i", media(cue.file)]);
+    const sf = media(cue.file);
+    const i = add(["-i", sf]);
     const ms = Math.round(cue.t * 1000);
-    chains.push(`[${i}:a]aresample=48000,aformat=channel_layouts=stereo,volume=${(cue.gain_db ?? -10).toFixed(1)}dB,adelay=${ms}|${ms}[sfx${n}]`);
+    if (!sfxLevel.has(sf)) sfxLevel.set(sf, measureRmsPeak(sf));
+    const norm = Number.isFinite(sfxLevel.get(sf)) ? SFX_REF - sfxLevel.get(sf) : 0;
+    chains.push(`[${i}:a]aresample=48000,aformat=channel_layouts=stereo,volume=${(norm + (cue.gain_db ?? -10)).toFixed(1)}dB,adelay=${ms}|${ms}[sfx${n}]`);
     buses.push(`[sfx${n}]`);
   }
   if (a.atmo && existsSync(join(edit, "atmo.wav"))) {

@@ -176,6 +176,14 @@ export function measureLoudness(file) {
   return { i: Number(j.input_i), tp: Number(j.input_tp), lra: Number(j.input_lra) };
 }
 
+// Pegel der lautesten 50 ms einer Datei in dBFS (RMS). Damit lassen sich kurze Soundeffekte vergleichen,
+// fuer die eine Lautheitsmessung nach EBU R128 zu kurz ist.
+export function measureRmsPeak(file) {
+  const res = run("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-af", "astats=measure_perchannel=none", "-f", "null", "-"], { allowFail: true });
+  const m = String(res.stderr || "").match(/RMS peak dB:\s*(-?[\d.]+)/);
+  return m ? Number(m[1]) : NaN;
+}
+
 // Audio als Float32-Mono laden (fuer Beat-Erkennung).
 export function loadMono(file, sr = 22050) {
   const res = run("ffmpeg", ["-v", "error", "-i", file, "-f", "f32le", "-ac", "1", "-ar", String(sr), "-"], { binary: true });
